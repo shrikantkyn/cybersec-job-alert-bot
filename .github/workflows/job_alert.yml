@@ -2,7 +2,8 @@ name: Instant Job Alerts
 
 on:
   schedule:
-    - cron: "*/30 * * * *"
+    # Off-peak minutes avoid GitHub's heavily congested :00 / :30 cron queue
+    - cron: "7,37 * * * *"
   workflow_dispatch:
 
 permissions:

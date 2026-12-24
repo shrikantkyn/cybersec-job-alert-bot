@@ -403,6 +403,7 @@ def run_once(
 
     new_alerts = 0
     query_errors = 0
+    site_counts = {s: 0 for s in config.SITES}
 
     for term in config.SEARCH_TERMS:
         for location in config.LOCATIONS:
@@ -428,6 +429,9 @@ def run_once(
 
             for _, row in jobs_df.iterrows():
                 job = row.to_dict()
+                site_name = clean_str(job.get("site")).lower()
+                if site_name:
+                    site_counts[site_name] = site_counts.get(site_name, 0) + 1
                 job_key = build_job_key(job)
 
                 if not job_key or job_key in seen_set:
@@ -457,9 +461,11 @@ def run_once(
     ist_str = datetime.now(timezone(timedelta(hours=5, minutes=30))).strftime(
         "%Y-%m-%d %H:%M IST"
     )
+    counts_str = ", ".join(f"{s.capitalize()}: {n}" for s, n in site_counts.items())
     print(
-        f"=== Scan complete. Sent {new_alerts} new alert(s) "
-        f"({rate_limit_warnings} rate-limit warning(s), {query_errors} query error(s)). ==="
+        f"=== Scan complete. Sent {new_alerts} new alert(s) | "
+        f"Raw results ({counts_str}) | "
+        f"{rate_limit_warnings} rate-limit warning(s), {query_errors} query error(s). ==="
     )
     if new_alerts == 0:
         if is_first_startup:
@@ -470,14 +476,13 @@ def run_once(
                 f"I will keep checking every {config.CHECK_INTERVAL_MINUTES} minutes and ping you the moment one drops.",
             )
         elif config.SEND_HEARTBEAT_WHEN_EMPTY:
-            portals = ", ".join(s.capitalize() for s in config.SITES)
             send_telegram_message(
                 token,
                 chat_id,
                 "<b>30-min check complete</b>\n"
                 f"Time: {ist_str}\n"
                 f"New matching jobs: 0 (last {hours_window}h)\n"
-                f"Portals: {portals}\n"
+                f"Raw found: {counts_str}\n"
                 f"Rate-limit warnings: {rate_limit_warnings} | Query errors: {query_errors}\n"
                 f"Tracked jobs: {len(seen_list)}",
             )
